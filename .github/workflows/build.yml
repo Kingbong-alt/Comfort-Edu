@@ -24,6 +24,10 @@ jobs:
         with:
           channel: 'stable'
 
+      - name: Fix missing Android files
+        working-directory: comfort-edu/app
+        run: flutter create . --platforms android
+
       - name: Install dependencies
         working-directory: comfort-edu/app
         run: flutter pub get
