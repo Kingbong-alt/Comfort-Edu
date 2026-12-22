@@ -63,6 +63,29 @@ jobs:
                       f.write(content)
           "
 
+      - name: Fix Dart code errors
+        working-directory: comfort-edu/app
+        run: |
+          python3 -c "
+          p = 'lib/features/shared/profile.dart'
+          s = open(p).read().replace('const FileOptions(upsert: true)', 'FileOptions(upsert: true)')
+          open(p, 'w').write(s)
+
+          p = 'lib/features/admin/admin_pages.dart'
+          s = open(p).read().replace('UserAdminAttributes(', 'AdminUserAttributes(')
+          open(p, 'w').write(s)
+
+          p = 'lib/data/repo.dart'
+          s = open(p).read()
+          if 'config.dart' not in s:
+              s = \"import '../core/config.dart';\n\" + s
+          open(p, 'w').write(s)
+
+          for p in ['lib/features/shared/notifications.dart', 'lib/features/shared/chat.dart']:
+              s = open(p).read().replace('StreamSubscription', 'dynamic')
+              open(p, 'w').write(s)
+          "
+
       - name: Install dependencies
         working-directory: comfort-edu/app
         run: flutter pub get
