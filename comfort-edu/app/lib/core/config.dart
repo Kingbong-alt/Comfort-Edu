@@ -1,0 +1,43 @@
+﻿import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class AppConfig {
+  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const livekitUrl = String.fromEnvironment('LIVEKIT_URL');
+  static SupabaseClient get supabase => Supabase.instance.client;
+
+  static Future<void> init() async {
+    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+  }
+}
+
+class AppStrings {
+  static const appName = 'COMFORT EDU';
+  static const home = 'Asosiy';
+  static const lessons = 'Darslar';
+  static const admin = 'Administrator';
+  static const chats = 'Chatlar';
+  static const notifications = 'Bildirishnomalar';
+  static const profile = 'Profil';
+  static const students = 'O\'quvchilar';
+  static const teachers = 'O\'qituvchilar';
+  static const groups = 'Guruhlar';
+  static const classrooms = 'Xonalar';
+  static const attendance = 'Davomat';
+  static const homework = 'Uy vazifasi';
+  static const schedule = 'Dars jadvali';
+  static const save = 'Saqlash';
+  static const cancel = 'Bekor qilish';
+  static const endLesson = 'Darsni yakunlash';
+  static const present = 'Keldi';
+  static const absent = 'Yo\'q';
+  static const late = 'Kechikdi';
+  static const news = 'Yangiliklar';
+  static const settings = 'Sozlamalar';
+  static const logout = 'Chiqish';
+  static const send = 'Yuborish';
+  static const loading = 'Yuklanmoqda...';
+  static const error = 'Xatolik yuz berdi';
+  static const noData = 'Ma\'lumot yo\'q';
+}
