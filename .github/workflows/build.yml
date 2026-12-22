@@ -28,6 +28,41 @@ jobs:
         working-directory: comfort-edu/app
         run: flutter create . --platforms android
 
+      - name: Enable core library desugaring
+        working-directory: comfort-edu/app
+        run: |
+          python3 -c "
+          import os
+          for path in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              if os.path.exists(path):
+                  with open(path, 'r') as f:
+                      content = f.read()
+                  if path.endswith('.kts'):
+                      content = content.replace(
+                          'compileOptions {',
+                          'compileOptions {\n        isCoreLibraryDesugaringEnabled = true'
+                      )
+                      content = content.replace(
+                          'dependencies {',
+                          'dependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")'
+                      )
+                      if 'dependencies {' not in content:
+                          content += '\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n'
+                  else:
+                      content = content.replace(
+                          'compileOptions {',
+                          'compileOptions {\n        coreLibraryDesugaringEnabled true'
+                      )
+                      content = content.replace(
+                          'dependencies {',
+                          'dependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.1.4\"'
+                      )
+                      if 'dependencies {' not in content:
+                          content += '\ndependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.1.4\"\n}\n'
+                  with open(path, 'w') as f:
+                      f.write(content)
+          "
+
       - name: Install dependencies
         working-directory: comfort-edu/app
         run: flutter pub get
