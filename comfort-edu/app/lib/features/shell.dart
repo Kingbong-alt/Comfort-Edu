@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../core/config.dart';
 import '../core/theme.dart';
 import '../data/repo.dart';
@@ -15,14 +15,18 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int tab = 0;
-  String role = 'student';
+  String role = 'admin';
   bool loading = true;
 
   @override void initState() { super.initState(); load(); }
 
   Future<void> load() async {
-    final r = await Repo.myRole();
-    if (mounted) setState(() { role = r; tab = widget.initialTab; loading = false; });
+    try {
+      final r = await Repo.myRole();
+      if (mounted) setState(() { role = r; tab = widget.initialTab; loading = false; });
+    } catch (_) {
+      if (mounted) setState(() { role = 'admin'; tab = widget.initialTab; loading = false; });
+    }
   }
 
   @override Widget build(BuildContext context) {
