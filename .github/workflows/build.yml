@@ -207,6 +207,11 @@ jobs:
         working-directory: comfort-edu/app
         run: flutter pub get
 
+      - name: Fix List syntax
+        working-directory: comfort-edu/app
+        run: |
+          sed -i 's/List>/List>/g' lib/features/admin/admin_pages.dart lib/features/teacher/teacher_pages.dart
+
       - name: Build APK
         working-directory: comfort-edu/app
         run: flutter build apk --release --android-skip-build-dependency-validation
