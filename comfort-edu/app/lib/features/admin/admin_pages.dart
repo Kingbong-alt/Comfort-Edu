@@ -236,8 +236,16 @@ class _AdminStudentsState extends State<AdminStudents> {
           throw Exception('Login (email) kiriting va parol kamida 6 ta belgi bo\'lsin');
         }
 
-        final tempClient = SupabaseClient(AppConfig.supabaseUrl, AppConfig.supabaseAnonKey);
-        final res = await tempClient.auth.signUp(
+      final tempAuth = GoTrueClient(
+          url: '${AppConfig.supabaseUrl}/auth/v1',
+          headers: {
+            'apikey': AppConfig.supabaseAnonKey,
+            'Authorization': 'Bearer ${AppConfig.supabaseAnonKey}',
+          },
+          autoRefreshToken: false,
+        );
+
+        final res = await tempAuth.signUp(
           email: email,
           password: pass,
           data: {
@@ -261,7 +269,7 @@ class _AdminStudentsState extends State<AdminStudents> {
           });
         }
 
-        await tempClient.dispose();
+        tempAuth.dispose();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('O\'quvchi qo\'shildi! Login: $email')),
