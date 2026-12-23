@@ -70,15 +70,15 @@ jobs:
                   with open(path, 'w', encoding='utf-8') as f:
                       f.write(content)
 
-          # 2. Barcha plaginlar (jumladan file_picker) uchun compileSdk = 36 majburiy qilish
+          # 2. Barcha plaginlar (jumladan file_picker) uchun compileSdk = 36 majburiy qilish (afterEvaluate xatosiz)
           if os.path.exists('android/build.gradle.kts'):
               with open('android/build.gradle.kts', 'r', encoding='utf-8') as f:
                   root_gradle = f.read()
               snippet = '''
           subprojects {
-              afterEvaluate {
-                  if (extensions.findByName("android") != null) {
-                      val androidExt = extensions.getByName("android")
+              val applySdk: () -> Unit = {
+                  val androidExt = extensions.findByName("android")
+                  if (androidExt != null) {
                       try {
                           val m = androidExt.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType)
                           m.invoke(androidExt, 36)
@@ -90,9 +90,14 @@ jobs:
                       }
                   }
               }
+              if (state.executed) {
+                  applySdk()
+              } else {
+                  afterEvaluate { applySdk() }
+              }
           }
           '''
-              if 'compileSdkVersion' not in root_gradle:
+              if 'applySdk' not in root_gradle:
                   with open('android/build.gradle.kts', 'w', encoding='utf-8') as f:
                       f.write(root_gradle + '\n' + snippet)
           elif os.path.exists('android/build.gradle'):
@@ -100,16 +105,21 @@ jobs:
                   root_gradle = f.read()
               snippet = '''
           subprojects {
-              afterEvaluate { project ->
+              def applySdk = { project ->
                   if (project.hasProperty('android')) {
                       project.android {
                           compileSdkVersion 36
                       }
                   }
               }
+              if (state.executed) {
+                  applySdk(project)
+              } else {
+                  afterEvaluate { project -> applySdk(project) }
+              }
           }
           '''
-              if 'compileSdkVersion 36' not in root_gradle:
+              if 'applySdk' not in root_gradle:
                   with open('android/build.gradle', 'w', encoding='utf-8') as f:
                       f.write(root_gradle + '\n' + snippet)
           EOF
