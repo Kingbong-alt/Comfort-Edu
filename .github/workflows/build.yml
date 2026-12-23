@@ -75,30 +75,69 @@ jobs:
           python3 << 'EOF'
           import os
 
+          # 1. repo.dart: AppConfig importini aniq qo'shish
+          p = 'lib/data/repo.dart'
+          if os.path.exists(p):
+              s = open(p, 'r', encoding='utf-8').read()
+              if "import '../core/config.dart';" not in s:
+                  s = "import '../core/config.dart';\n" + s
+              open(p, 'w', encoding='utf-8').write(s)
+
+          # 2. profile.dart: FileOptions importini qo'shish va const ni olib tashlash
           p = 'lib/features/shared/profile.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
               s = s.replace('const FileOptions(upsert: true)', 'FileOptions(upsert: true)')
+              if "package:supabase_flutter/supabase_flutter.dart" not in s:
+                  s = "import 'package:supabase_flutter/supabase_flutter.dart';\n" + s
               open(p, 'w', encoding='utf-8').write(s)
 
+          # 3. admin_pages.dart: UserAdminAttributes -> AdminUserAttributes
           p = 'lib/features/admin/admin_pages.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
               s = s.replace('UserAdminAttributes(', 'AdminUserAttributes(')
               open(p, 'w', encoding='utf-8').write(s)
 
-          p = 'lib/data/repo.dart'
-          if os.path.exists(p):
-              s = open(p, 'r', encoding='utf-8').read()
-              if 'config.dart' not in s:
-                  s = "import '../core/config.dart';\n" + s
-              open(p, 'w', encoding='utf-8').write(s)
-
+          # 4. notifications.dart va chat.dart: StreamSubscription -> dynamic
           for p in ['lib/features/shared/notifications.dart', 'lib/features/shared/chat.dart']:
               if os.path.exists(p):
                   s = open(p, 'r', encoding='utf-8').read()
                   s = s.replace('StreamSubscription', 'dynamic')
                   open(p, 'w', encoding='utf-8').write(s)
+
+          # 5. push_service.dart: eskirgan _local.schedule() ni xavfsiz almashtirish
+          p = 'lib/core/push_service.dart'
+          if os.path.exists(p):
+              s = open(p, 'r', encoding='utf-8').read()
+              s = s.replace(
+                  'await _local.schedule(id.hashCode, title, body, tz.TZDateTime.from(when, tz.local),',
+                  'await _local.zonedSchedule(id.hashCode, title, body, tz.TZDateTime.from(when, tz.local),'
+              )
+              if 'androidScheduleMode' not in s:
+                  s = s.replace(
+                      'uiLocalNotificationDateInterpretation:',
+                      'androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle, uiLocalNotificationDateInterpretation:'
+                  )
+              open(p, 'w', encoding='utf-8').write(s)
+
+          # 6. call.dart: livekit_client 2.x API moslashuvi
+          p = 'lib/features/shared/call.dart'
+          if os.path.exists(p):
+              s = open(p, 'r', encoding='utf-8').read()
+              s = s.replace(
+                  'for (final p in room!.remoteParticipants.values) { for (final t in p.videoTracks.values) { if (t is RemoteVideoTrack) t.start(); } }',
+                  '// videoTracks handled automatically in livekit_client 2.x'
+              )
+              s = s.replace(
+                  'final tracks = room?.localParticipant?.audioTracks.values.toList() ?? []; for (final t in tracks) { await (t as LocalAudioTrack).setMuted(mic); }',
+                  'await room?.localParticipant?.setMicrophoneEnabled(!mic);'
+              )
+              s = s.replace(
+                  'final tracks = room?.localParticipant?.videoTracks.values.toList() ?? []; for (final t in tracks) { await (t as LocalVideoTrack).setMuted(cam); }',
+                  'await room?.localParticipant?.setCameraEnabled(!cam);'
+              )
+              open(p, 'w', encoding='utf-8').write(s)
           EOF
 
       - name: Install dependencies
