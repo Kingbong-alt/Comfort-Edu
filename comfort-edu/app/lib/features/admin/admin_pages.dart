@@ -308,4 +308,205 @@ class _AdminStudentsState extends State<AdminStudents> {
                         itemCount: rows.length,
                         itemBuilder: (_, i) {
                           final r = rows[i];
-                          final active =
+                          final active = r['is_active'] == true;
+                          final ageText = r['age'] != null ? ' • ${r['age']} yosh' : '';
+                          return Card(
+                            child: ListTile(
+                              title: Text('${r['first_name'] ?? ''} ${r['last_name'] ?? ''}$ageText'),
+                              subtitle: Text(r['phone'] ?? '—'),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: Icon(active ? Icons.person_off : Icons.person),
+                                    onPressed: () async {
+                                      await AppConfig.supabase.from('profiles').update({'is_active': !active}).eq('id', r['id']);
+                                      load();
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete),
+                                    onPressed: () async {
+                                      await AppConfig.supabase.from('profiles').delete().eq('id', r['id']);
+                                      load();
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+      );
+}
+
+class AdminGroups extends StatefulWidget {
+  const AdminGroups({super.key});
+  @override
+  State<AdminGroups> createState() => _AdminGroupsState();
+}
+
+class _AdminGroupsState extends State<AdminGroups> {
+  List rows = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final d = await AppConfig.supabase.from('groups').select('id,name,capacity,is_active');
+      if (mounted) {
+        setState(() {
+          rows = List.from(d);
+          loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = '$e';
+          loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> add() async {
+    final c = TextEditingController(), cap = TextEditingController(text: '30');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Yangi guruh'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: c, decoration: const InputDecoration(labelText: 'Guruh nomi')),
+            TextField(controller: cap, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Sig\'im')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text(AppStrings.cancel)),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text(AppStrings.save)),
+        ],
+      ),
+    );
+    if (ok == true) {
+      try {
+        await AppConfig.supabase.from('groups').insert({'name': c.text, 'capacity': int.tryParse(cap.text) ?? 30});
+        load();
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xatolik: $e')));
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text(AppStrings.groups)),
+        floatingActionButton: FloatingActionButton(onPressed: add, child: const Icon(Icons.add)),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : error != null
+                ? Center(child: Padding(padding: const EdgeInsets.all(16), child: Text('Xatolik: $error')))
+                : rows.isEmpty
+                    ? const Center(child: Text(AppStrings.noData))
+                    : ListView.builder(
+                        itemCount: rows.length,
+                        itemBuilder: (_, i) => Card(
+                          child: ListTile(
+                            title: Text(rows[i]['name'] ?? ''),
+                            subtitle: Text('Sig\'im: ${rows[i]['capacity']}'),
+                            trailing: const Icon(Icons.arrow_forward_ios),
+                          ),
+                        ),
+                      ),
+      );
+}
+
+class AdminSimpleList extends StatefulWidget {
+  final String table, title;
+  const AdminSimpleList({required this.table, required this.title, super.key});
+  @override
+  State<AdminSimpleList> createState() => _AdminSimpleListState();
+}
+
+class _AdminSimpleListState extends State<AdminSimpleList> {
+  List rows = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final d = await AppConfig.supabase
+          .from(widget.table)
+          .select()
+          .order('created_at', ascending: false);
+      if (mounted) {
+        setState(() {
+          rows = List.from(d);
+          loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = '$e';
+          loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.title)),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text('Xatolik: $error'),
+                    ),
+                  )
+                : rows.isEmpty
+                    ? const Center(child: Text(AppStrings.noData))
+                    : ListView.builder(
+                        itemCount: rows.length,
+                        itemBuilder: (_, i) => Card(
+                          child: ListTile(
+                            title: Text(
+                              rows[i]['title'] ??
+                                  rows[i]['name'] ??
+                                  rows[i]['description'] ??
+                                  rows[i]['id'].toString(),
+                            ),
+                            subtitle: Text(
+                              rows[i]['body'] ?? rows[i]['room_number'] ?? '',
+                            ),
+                          ),
+                        ),
+                      ),
+      );
+}
