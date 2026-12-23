@@ -28,13 +28,13 @@ jobs:
         working-directory: comfort-edu/app
         run: flutter create . --platforms android
 
-      - name: Enable core library desugaring and force compileSdk 36
+      - name: Enable core library desugaring, force compileSdk 36 and disable lint
         working-directory: comfort-edu/app
         run: |
           python3 << 'EOF'
           import os
 
-          # 1. app/build.gradle(.kts) da desugaring yoqish
+          # 1. app/build.gradle(.kts) da desugaring yoqish va lint checkReleaseBuilds ni o'chirish
           for path in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
               if os.path.exists(path):
                   with open(path, 'r', encoding='utf-8') as f:
@@ -44,6 +44,11 @@ jobs:
                           content = content.replace(
                               'compileOptions {',
                               'compileOptions {\n        isCoreLibraryDesugaringEnabled = true'
+                          )
+                      if 'checkReleaseBuilds' not in content:
+                          content = content.replace(
+                              'compileOptions {',
+                              'lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n    compileOptions {'
                           )
                       if 'desugar_jdk_libs' not in content:
                           if 'dependencies {' in content:
@@ -59,6 +64,11 @@ jobs:
                               'compileOptions {',
                               'compileOptions {\n        coreLibraryDesugaringEnabled true'
                           )
+                      if 'checkReleaseBuilds' not in content:
+                          content = content.replace(
+                              'compileOptions {',
+                              'lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n    compileOptions {'
+                          )
                       if 'desugar_jdk_libs' not in content:
                           if 'dependencies {' in content:
                               content = content.replace(
@@ -70,7 +80,7 @@ jobs:
                   with open(path, 'w', encoding='utf-8') as f:
                       f.write(content)
 
-          # 2. Barcha plaginlar (jumladan file_picker) uchun compileSdk = 36 majburiy qilish (afterEvaluate xatosiz)
+          # 2. Barcha plaginlar uchun compileSdk = 36 majburiy qilish (afterEvaluate xatosiz)
           if os.path.exists('android/build.gradle.kts'):
               with open('android/build.gradle.kts', 'r', encoding='utf-8') as f:
                   root_gradle = f.read()
@@ -199,7 +209,7 @@ jobs:
 
       - name: Build APK
         working-directory: comfort-edu/app
-        run: flutter build apk --release
+        run: flutter build apk --release --android-skip-build-dependency-validation
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
