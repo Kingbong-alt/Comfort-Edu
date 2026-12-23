@@ -33,116 +33,60 @@ jobs:
         run: |
           python3 << 'EOF'
           import os
-
-          # 1. app/build.gradle(.kts) da desugaring yoqish va lint checkReleaseBuilds ni o'chirish
           for path in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
               if os.path.exists(path):
                   with open(path, 'r', encoding='utf-8') as f:
                       content = f.read()
                   if path.endswith('.kts'):
                       if 'isCoreLibraryDesugaringEnabled' not in content:
-                          content = content.replace(
-                              'compileOptions {',
-                              'compileOptions {\n        isCoreLibraryDesugaringEnabled = true'
-                          )
+                          content = content.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true')
                       if 'checkReleaseBuilds' not in content:
-                          content = content.replace(
-                              'compileOptions {',
-                              'lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n    compileOptions {'
-                          )
+                          content = content.replace('compileOptions {', 'lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n    compileOptions {')
                       if 'desugar_jdk_libs' not in content:
-                          if 'dependencies {' in content:
-                              content = content.replace(
-                                  'dependencies {',
-                                  'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
-                              )
-                          else:
-                              content += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+                          content = content.replace('dependencies {', 'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")') if 'dependencies {' in content else content + '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
                   else:
                       if 'coreLibraryDesugaringEnabled' not in content:
-                          content = content.replace(
-                              'compileOptions {',
-                              'compileOptions {\n        coreLibraryDesugaringEnabled true'
-                          )
+                          content = content.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true')
                       if 'checkReleaseBuilds' not in content:
-                          content = content.replace(
-                              'compileOptions {',
-                              'lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n    compileOptions {'
-                          )
+                          content = content.replace('compileOptions {', 'lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n    compileOptions {')
                       if 'desugar_jdk_libs' not in content:
-                          if 'dependencies {' in content:
-                              content = content.replace(
-                                  'dependencies {',
-                                  'dependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"'
-                              )
-                          else:
-                              content += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
+                          content = content.replace('dependencies {', 'dependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"') if 'dependencies {' in content else content + '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
                   with open(path, 'w', encoding='utf-8') as f:
                       f.write(content)
 
-          # 2. Barcha plaginlar uchun compileSdk = 36 majburiy qilish (afterEvaluate xatosiz)
           if os.path.exists('android/build.gradle.kts'):
               with open('android/build.gradle.kts', 'r', encoding='utf-8') as f:
-                  root_gradle = f.read()
-              snippet = '''
-          subprojects {
-              val applySdk: () -> Unit = {
-                  val androidExt = extensions.findByName("android")
-                  if (androidExt != null) {
-                      try {
-                          val m = androidExt.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType)
-                          m.invoke(androidExt, 36)
-                      } catch (_: Exception) {
-                          try {
-                              val m2 = androidExt.javaClass.getMethod("setCompileSdk", Int::class.javaObjectType)
-                              m2.invoke(androidExt, 36)
-                          } catch (_: Exception) {}
-                      }
-                  }
-              }
-              if (state.executed) {
-                  applySdk()
-              } else {
-                  afterEvaluate { applySdk() }
-              }
-          }
-          '''
-              if 'applySdk' not in root_gradle:
+                  rg = f.read()
+              if 'applySdk' not in rg:
                   with open('android/build.gradle.kts', 'w', encoding='utf-8') as f:
-                      f.write(root_gradle + '\n' + snippet)
+                      f.write(rg + '\nsubprojects { val applySdk: () -> Unit = { val a = extensions.findByName("android"); if (a != null) { try { a.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType).invoke(a, 36) } catch (_: Exception) { try { a.javaClass.getMethod("setCompileSdk", Int::class.javaObjectType).invoke(a, 36) } catch (_: Exception) {} } } }; if (state.executed) applySdk() else afterEvaluate { applySdk() } }\n')
           elif os.path.exists('android/build.gradle'):
               with open('android/build.gradle', 'r', encoding='utf-8') as f:
-                  root_gradle = f.read()
-              snippet = '''
-          subprojects {
-              def applySdk = { project ->
-                  if (project.hasProperty('android')) {
-                      project.android {
-                          compileSdkVersion 36
-                      }
-                  }
-              }
-              if (state.executed) {
-                  applySdk(project)
-              } else {
-                  afterEvaluate { project -> applySdk(project) }
-              }
-          }
-          '''
-              if 'applySdk' not in root_gradle:
+                  rg = f.read()
+              if 'applySdk' not in rg:
                   with open('android/build.gradle', 'w', encoding='utf-8') as f:
-                      f.write(root_gradle + '\n' + snippet)
+                      f.write(rg + "\nsubprojects { def applySdk = { p -> if (p.hasProperty('android')) { p.android { compileSdkVersion 36 } } }; if (state.executed) applySdk(project) else afterEvaluate { p -> applySdk(p) } }\n")
           EOF
 
-      - name: Fix Dart code errors
+      - name: Install dependencies
+        working-directory: comfort-edu/app
+        run: flutter pub get
+
+      - name: Set app icon
         working-directory: comfort-edu/app
         run: |
-          python3 << 'EOF'
-          import os, re
+          if [ -f "assets/icon.png" ]; then
+            flutter pub add --dev flutter_launcher_icons
+            printf "flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: \"assets/icon.png\"\n  adaptive_icon_background: \"#FFFFFF\"\n  adaptive_icon_foreground: \"assets/icon.png\"\n" > flutter_launcher_icons.yaml
+            dart run flutter_launcher_icons
+          fi
 
-          for root, _, files in os.walk('lib'):
-              for f in files:
-                  if f.endswith('.dart'):
-                      fp = os.path.join(root, f)
-                      txt = open(fp, 'r', encoding='utf-8-sig').read().replace('\ufeff', '')
-                      open(fp, 'w', encoding='utf-8').write(txt)
+      - name: Build APK
+        working-directory: comfort-edu/app
+        run: flutter build apk --release --android-skip-build-dependency-validation
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: comfort-edu-apk
+          path: comfort-edu/app/build/app/outputs/flutter-apk/app-release.apk
