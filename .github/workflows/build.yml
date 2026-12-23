@@ -73,17 +73,26 @@ jobs:
         working-directory: comfort-edu/app
         run: |
           python3 << 'EOF'
-          import os
+          import os, re
 
-          # 1. repo.dart: AppConfig importini aniq qo'shish
+          # 1. Barcha Dart fayllardan ko'rinmas U+FEFF (BOM) belgisini tozalash
+          for root, _, files in os.walk('lib'):
+              for f in files:
+                  if f.endswith('.dart'):
+                      fp = os.path.join(root, f)
+                      txt = open(fp, 'r', encoding='utf-8-sig').read().replace('\ufeff', '')
+                      open(fp, 'w', encoding='utf-8').write(txt)
+
+          # 2. repo.dart: noto'g'ri config.dart importini to'g'rilash
           p = 'lib/data/repo.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
+              s = s.replace("import 'config.dart';", "import '../core/config.dart';")
               if "import '../core/config.dart';" not in s:
                   s = "import '../core/config.dart';\n" + s
               open(p, 'w', encoding='utf-8').write(s)
 
-          # 2. profile.dart: FileOptions importini qo'shish va const ni olib tashlash
+          # 3. profile.dart: FileOptions importi va const ni olib tashlash
           p = 'lib/features/shared/profile.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
@@ -92,36 +101,32 @@ jobs:
                   s = "import 'package:supabase_flutter/supabase_flutter.dart';\n" + s
               open(p, 'w', encoding='utf-8').write(s)
 
-          # 3. admin_pages.dart: UserAdminAttributes -> AdminUserAttributes
+          # 4. admin_pages.dart: UserAdminAttributes -> AdminUserAttributes
           p = 'lib/features/admin/admin_pages.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
               s = s.replace('UserAdminAttributes(', 'AdminUserAttributes(')
               open(p, 'w', encoding='utf-8').write(s)
 
-          # 4. notifications.dart va chat.dart: StreamSubscription -> dynamic
+          # 5. notifications.dart va chat.dart: StreamSubscription -> dynamic
           for p in ['lib/features/shared/notifications.dart', 'lib/features/shared/chat.dart']:
               if os.path.exists(p):
                   s = open(p, 'r', encoding='utf-8').read()
                   s = s.replace('StreamSubscription', 'dynamic')
                   open(p, 'w', encoding='utf-8').write(s)
 
-          # 5. push_service.dart: eskirgan _local.schedule() ni xavfsiz almashtirish
+          # 6. push_service.dart: zonedSchedule uchun majburiy parametrlarni qo'shish
           p = 'lib/core/push_service.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
-              s = s.replace(
-                  'await _local.schedule(id.hashCode, title, body, tz.TZDateTime.from(when, tz.local),',
-                  'await _local.zonedSchedule(id.hashCode, title, body, tz.TZDateTime.from(when, tz.local),'
+              s = re.sub(
+                  r'await _local\.(?:schedule|zonedSchedule)\([\s\S]*?\);',
+                  'await _local.zonedSchedule(id.hashCode, title, body, tz.TZDateTime.from(when, tz.local), const NotificationDetails(android: AndroidNotificationDetails(\'lesson_reminders\', \'Dars eslatmalari\', importance: Importance.high, priority: Priority.high)), androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle, uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime);',
+                  s
               )
-              if 'androidScheduleMode' not in s:
-                  s = s.replace(
-                      'uiLocalNotificationDateInterpretation:',
-                      'androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle, uiLocalNotificationDateInterpretation:'
-                  )
               open(p, 'w', encoding='utf-8').write(s)
 
-          # 6. call.dart: livekit_client 2.x API moslashuvi
+          # 7. call.dart: livekit_client 2.x API moslashuvi
           p = 'lib/features/shared/call.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
