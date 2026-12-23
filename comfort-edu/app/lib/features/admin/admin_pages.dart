@@ -422,7 +422,6 @@ class AdminSimpleList extends StatefulWidget {
   @override
   State<AdminSimpleList> createState() => _AdminSimpleListState();
 }
-
 class _AdminSimpleListState extends State<AdminSimpleList> {
   List rows = [];
   bool loading = true;
@@ -440,7 +439,10 @@ class _AdminSimpleListState extends State<AdminSimpleList> {
       error = null;
     });
     try {
-      final d = await AppConfig.supabase.from(widget.table).select().order('created_at', ascending: false);
+      final d = await AppConfig.supabase
+          .from(widget.table)
+          .select()
+          .order('created_at', ascending: false);
       if (mounted) {
         setState(() {
           rows = List.from(d);
@@ -449,3 +451,44 @@ class _AdminSimpleListState extends State<AdminSimpleList> {
       }
     } catch (e) {
       if (mounted) {
+        setState(() {
+          error = '$e';
+          loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.title)),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text('Xatolik: $error'),
+                    ),
+                  )
+                : rows.isEmpty
+                    ? const Center(child: Text(AppStrings.noData))
+                    : ListView.builder(
+                        itemCount: rows.length,
+                        itemBuilder: (_, i) => Card(
+                          child: ListTile(
+                            title: Text(
+                              rows[i]['title'] ??
+                                  rows[i]['name'] ??
+                                  rows[i]['description'] ??
+                                  rows[i]['id'].toString(),
+                            ),
+                            subtitle: Text(
+                              rows[i]['body'] ?? rows[i]['room_number'] ?? '',
+                            ),
+                          ),
+                        ),
+                      ),
+      );
+}
+
