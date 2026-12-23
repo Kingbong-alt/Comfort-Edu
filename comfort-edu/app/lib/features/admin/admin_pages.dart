@@ -17,7 +17,7 @@ class AdminDashboard extends StatefulWidget {
 }
 
 class _AdminDashboardState extends State<AdminDashboard> {
-  List> stats = [];
+  List stats = [];
   bool loading = true;
   String? error;
 
@@ -154,7 +154,7 @@ class AdminStudents extends StatefulWidget {
 }
 
 class _AdminStudentsState extends State<AdminStudents> {
-  List> rows = [];
+  List rows = [];
   bool loading = true;
   String? error;
 
@@ -177,7 +177,7 @@ class _AdminStudentsState extends State<AdminStudents> {
           .order('created_at', ascending: false);
       if (mounted) {
         setState(() {
-          rows = List>.from(d);
+          rows = List.from(d);
           loading = false;
         });
       }
@@ -329,7 +329,7 @@ class AdminGroups extends StatefulWidget {
 }
 
 class _AdminGroupsState extends State<AdminGroups> {
-  List> rows = [];
+  List rows = [];
   bool loading = true;
   String? error;
 
@@ -348,7 +348,7 @@ class _AdminGroupsState extends State<AdminGroups> {
       final d = await AppConfig.supabase.from('groups').select('id,name,capacity,is_active');
       if (mounted) {
         setState(() {
-          rows = List>.from(d);
+          rows = List.from(d);
           loading = false;
         });
       }
@@ -424,7 +424,7 @@ class AdminSimpleList extends StatefulWidget {
 }
 
 class _AdminSimpleListState extends State<AdminSimpleList> {
-  List> rows = [];
+  List rows = [];
   bool loading = true;
   String? error;
 
@@ -443,37 +443,9 @@ class _AdminSimpleListState extends State<AdminSimpleList> {
       final d = await AppConfig.supabase.from(widget.table).select().order('created_at', ascending: false);
       if (mounted) {
         setState(() {
-          rows = List>.from(d);
+          rows = List.from(d);
           loading = false;
         });
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
-          error = '$e';
-          loading = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
-        body: loading
-            ? const Center(child: CircularProgressIndicator())
-            : error != null
-                ? Center(child: Padding(padding: const EdgeInsets.all(16), child: Text('Xatolik: $error')))
-                : rows.isEmpty
-                    ? const Center(child: Text(AppStrings.noData))
-                    : ListView.builder(
-                        itemCount: rows.length,
-                        itemBuilder: (_, i) => Card(
-                          child: ListTile(
-                            title: Text(rows[i]['title'] ?? rows[i]['name'] ?? rows[i]['description'] ?? rows[i]['id'].toString()),
-                            subtitle: Text(rows[i]['body'] ?? rows[i]['room_number'] ?? ''),
-                          ),
-                        ),
-                      ),
-      );
-}
