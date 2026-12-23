@@ -28,11 +28,13 @@ jobs:
         working-directory: comfort-edu/app
         run: flutter create . --platforms android
 
-      - name: Enable core library desugaring
+      - name: Enable core library desugaring and force compileSdk 36
         working-directory: comfort-edu/app
         run: |
           python3 << 'EOF'
           import os
+
+          # 1. app/build.gradle(.kts) da desugaring yoqish
           for path in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
               if os.path.exists(path):
                   with open(path, 'r', encoding='utf-8') as f:
@@ -67,6 +69,49 @@ jobs:
                               content += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
                   with open(path, 'w', encoding='utf-8') as f:
                       f.write(content)
+
+          # 2. Barcha plaginlar (jumladan file_picker) uchun compileSdk = 36 majburiy qilish
+          if os.path.exists('android/build.gradle.kts'):
+              with open('android/build.gradle.kts', 'r', encoding='utf-8') as f:
+                  root_gradle = f.read()
+              snippet = '''
+          subprojects {
+              afterEvaluate {
+                  if (extensions.findByName("android") != null) {
+                      val androidExt = extensions.getByName("android")
+                      try {
+                          val m = androidExt.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType)
+                          m.invoke(androidExt, 36)
+                      } catch (_: Exception) {
+                          try {
+                              val m2 = androidExt.javaClass.getMethod("setCompileSdk", Int::class.javaObjectType)
+                              m2.invoke(androidExt, 36)
+                          } catch (_: Exception) {}
+                      }
+                  }
+              }
+          }
+          '''
+              if 'compileSdkVersion' not in root_gradle:
+                  with open('android/build.gradle.kts', 'w', encoding='utf-8') as f:
+                      f.write(root_gradle + '\n' + snippet)
+          elif os.path.exists('android/build.gradle'):
+              with open('android/build.gradle', 'r', encoding='utf-8') as f:
+                  root_gradle = f.read()
+              snippet = '''
+          subprojects {
+              afterEvaluate { project ->
+                  if (project.hasProperty('android')) {
+                      project.android {
+                          compileSdkVersion 36
+                      }
+                  }
+              }
+          }
+          '''
+              if 'compileSdkVersion 36' not in root_gradle:
+                  with open('android/build.gradle', 'w', encoding='utf-8') as f:
+                      f.write(root_gradle + '\n' + snippet)
           EOF
 
       - name: Fix Dart code errors
@@ -75,7 +120,6 @@ jobs:
           python3 << 'EOF'
           import os, re
 
-          # 1. Barcha Dart fayllardan ko'rinmas U+FEFF (BOM) belgisini tozalash
           for root, _, files in os.walk('lib'):
               for f in files:
                   if f.endswith('.dart'):
@@ -83,7 +127,6 @@ jobs:
                       txt = open(fp, 'r', encoding='utf-8-sig').read().replace('\ufeff', '')
                       open(fp, 'w', encoding='utf-8').write(txt)
 
-          # 2. repo.dart: noto'g'ri config.dart importini to'g'rilash
           p = 'lib/data/repo.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
@@ -92,7 +135,6 @@ jobs:
                   s = "import '../core/config.dart';\n" + s
               open(p, 'w', encoding='utf-8').write(s)
 
-          # 3. profile.dart: FileOptions importi va const ni olib tashlash
           p = 'lib/features/shared/profile.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
@@ -101,21 +143,18 @@ jobs:
                   s = "import 'package:supabase_flutter/supabase_flutter.dart';\n" + s
               open(p, 'w', encoding='utf-8').write(s)
 
-          # 4. admin_pages.dart: UserAdminAttributes -> AdminUserAttributes
           p = 'lib/features/admin/admin_pages.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
               s = s.replace('UserAdminAttributes(', 'AdminUserAttributes(')
               open(p, 'w', encoding='utf-8').write(s)
 
-          # 5. notifications.dart va chat.dart: StreamSubscription -> dynamic
           for p in ['lib/features/shared/notifications.dart', 'lib/features/shared/chat.dart']:
               if os.path.exists(p):
                   s = open(p, 'r', encoding='utf-8').read()
                   s = s.replace('StreamSubscription', 'dynamic')
                   open(p, 'w', encoding='utf-8').write(s)
 
-          # 6. push_service.dart: zonedSchedule uchun majburiy parametrlarni qo'shish
           p = 'lib/core/push_service.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
@@ -126,7 +165,6 @@ jobs:
               )
               open(p, 'w', encoding='utf-8').write(s)
 
-          # 7. call.dart: livekit_client 2.x API moslashuvi
           p = 'lib/features/shared/call.dart'
           if os.path.exists(p):
               s = open(p, 'r', encoding='utf-8').read()
