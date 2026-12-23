@@ -210,7 +210,14 @@ jobs:
       - name: Fix List syntax
         working-directory: comfort-edu/app
         run: |
-          sed -i 's/List>/List>/g' lib/features/admin/admin_pages.dart lib/features/teacher/teacher_pages.dart
+          python3 -c "
+          for p in ['lib/features/admin/admin_pages.dart', 'lib/features/teacher/teacher_pages.dart']:
+              with open(p, 'r', encoding='utf-8') as f:
+                  s = f.read()
+              s = s.replace('List>', 'List>')
+              with open(p, 'w', encoding='utf-8') as f:
+                  f.write(s)
+          "
 
       - name: Build APK
         working-directory: comfort-edu/app
