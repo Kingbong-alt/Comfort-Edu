@@ -2,8 +2,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AppConfig {
-  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const supabaseUrl = String.fromEnvironment('sb_publishable_Jq8sDekfifye4wpq8M4ZOg_2t5oU13z');
+  static const supabaseAnonKey = String.fromEnvironment('sb_secret_QFU61
+3kcqJkLeTCz7VpVaQ_yNHAVtPF');
   static const livekitUrl = String.fromEnvironment('LIVEKIT_URL');
   static SupabaseClient get supabase => Supabase.instance.client;
 
