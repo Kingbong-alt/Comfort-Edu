@@ -150,6 +150,12 @@ class AdminStudents extends StatefulWidget {
   State<AdminStudents> createState() => _AdminStudentsState();
 }
 
+class AdminStudents extends StatefulWidget {
+  const AdminStudents({super.key});
+  @override
+  State<AdminStudents> createState() => _AdminStudentsState();
+}
+
 class _AdminStudentsState extends State<AdminStudents> {
   List> rows = [];
   bool loading = true;
@@ -167,7 +173,11 @@ class _AdminStudentsState extends State<AdminStudents> {
       error = null;
     });
     try {
-      final d = await AppConfig.supabase.from('profiles').select().eq('role', 'student').order('created_at', ascending: false);
+      final d = await AppConfig.supabase
+          .from('profiles')
+          .select()
+          .eq('role', 'student')
+          .order('created_at', ascending: false);
       if (mounted) {
         setState(() {
           rows = List>.from(d);
@@ -185,17 +195,34 @@ class _AdminStudentsState extends State<AdminStudents> {
   }
 
   Future<void> add() async {
-    final c = TextEditingController(), p = TextEditingController();
+    final firstName = TextEditingController();
+    final lastName = TextEditingController();
+    final age = TextEditingController();
+    final phone = TextEditingController();
+    final loginEmail = TextEditingController();
+    final password = TextEditingController();
+
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Yangi o\'quvchi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: c, decoration: const InputDecoration(labelText: 'Ism')),
-            TextField(controller: p, decoration: const InputDecoration(labelText: 'Telefon')),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: firstName, decoration: const InputDecoration(labelText: 'Ism')),
+              const SizedBox(height: 8),
+              TextField(controller: lastName, decoration: const InputDecoration(labelText: 'Familiya')),
+              const SizedBox(height: 8),
+              TextField(controller: age, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Yoshi')),
+              const SizedBox(height: 8),
+              TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon raqami')),
+              const SizedBox(height: 8),
+              TextField(controller: loginEmail, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Login (email)')),
+              const SizedBox(height: 8),
+              TextField(controller: password, decoration: const InputDecoration(labelText: 'Parol (kamida 6 belgi)')),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text(AppStrings.cancel)),
@@ -203,14 +230,48 @@ class _AdminStudentsState extends State<AdminStudents> {
         ],
       ),
     );
+
     if (ok == true) {
       try {
-        await AppConfig.supabase.auth.admin.createUser(AdminUserAttributes(
-          email: '${DateTime.now().microsecondsSinceEpoch}@comfortedu.uz',
-          password: 'Comfort2026!',
-          phone: p.text,
-          userMetadata: {'role': 'student', 'first_name': c.text},
-        ));
+        final email = loginEmail.text.trim();
+        final pass = password.text.trim();
+        if (email.isEmpty || pass.length < 6) {
+          throw Exception('Login (email) kiriting va parol kamida 6 ta belgi bo\'lsin');
+        }
+
+        // Diqqat: signUp chaqirilganda joriy admin sessiyasi almashmasligi uchun
+        // alohida vaqtinchalik SupabaseClient dan foydalanamiz
+        final tempClient = SupabaseClient(AppConfig.supabaseUrl, AppConfig.supabaseAnonKey);
+        final res = await tempClient.auth.signUp(
+          email: email,
+          password: pass,
+          data: {
+            'role': 'student',
+            'first_name': firstName.text.trim(),
+            'last_name': lastName.text.trim(),
+            'phone': phone.text.trim(),
+          },
+        );
+
+        final newUserId = res.user?.id;
+        if (newUserId != null) {
+          await AppConfig.supabase.from('profiles').upsert({
+            'id': newUserId,
+            'role': 'student',
+            'first_name': firstName.text.trim(),
+            'last_name': lastName.text.trim(),
+            'phone': phone.text.trim(),
+            'age': int.tryParse(age.text.trim()),
+            'is_active': true,
+          });
+        }
+
+        await tempClient.dispose();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('O\'quvchi qo\'shildi! Login: $email')),
+          );
+        }
         load();
       } catch (e) {
         if (mounted) {
@@ -235,9 +296,10 @@ class _AdminStudentsState extends State<AdminStudents> {
                         itemBuilder: (_, i) {
                           final r = rows[i];
                           final active = r['is_active'] == true;
+                          final ageText = r['age'] != null ? ' • ${r['age']} yosh' : '';
                           return Card(
                             child: ListTile(
-                              title: Text('${r['first_name'] ?? ''} ${r['last_name'] ?? ''}'),
+                              title: Text('${r['first_name'] ?? ''} ${r['last_name'] ?? ''}$ageText'),
                               subtitle: Text(r['phone'] ?? '—'),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
