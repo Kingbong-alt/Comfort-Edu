@@ -234,7 +234,7 @@ class GroupDetail extends StatefulWidget {
 }
 
 class _GroupDetailState extends State<GroupDetail> {
-  List students = [];
+  List<Map<String, dynamic>> students = [];
   bool loading = true;
   String? error;
 
