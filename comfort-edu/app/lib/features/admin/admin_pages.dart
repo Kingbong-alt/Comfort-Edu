@@ -56,7 +56,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Boshqaruv paneli', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppTheme.text)),
+        const Text(
+          'Boshqaruv paneli',
+          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppTheme.text),
+        ),
         const SizedBox(height: 16),
         if (error != null)
           Card(
@@ -112,10 +115,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
         const SizedBox(height: 20),
         const SectionTitle('Tezkor boshqaruv'),
         const SizedBox(height: 10),
-        Wrap(
+        const Wrap(
           spacing: 10,
           runSpacing: 10,
-          children: const [
+          children: [
             _Link('O\'qituvchilar', Icons.person_outline, '/admin/teachers'),
             _Link('Guruhlar', Icons.groups_outlined, '/admin/groups'),
             _Link('Xonalar', Icons.meeting_room_outlined, '/admin/classrooms'),
@@ -142,12 +145,6 @@ class _Link extends StatelessWidget {
         icon: Icon(icon),
         label: Text(label),
       );
-}
-
-class AdminStudents extends StatefulWidget {
-  const AdminStudents({super.key});
-  @override
-  State<AdminStudents> createState() => _AdminStudentsState();
 }
 
 class AdminStudents extends StatefulWidget {
@@ -239,8 +236,6 @@ class _AdminStudentsState extends State<AdminStudents> {
           throw Exception('Login (email) kiriting va parol kamida 6 ta belgi bo\'lsin');
         }
 
-        // Diqqat: signUp chaqirilganda joriy admin sessiyasi almashmasligi uchun
-        // alohida vaqtinchalik SupabaseClient dan foydalanamiz
         final tempClient = SupabaseClient(AppConfig.supabaseUrl, AppConfig.supabaseAnonKey);
         final res = await tempClient.auth.signUp(
           email: email,
