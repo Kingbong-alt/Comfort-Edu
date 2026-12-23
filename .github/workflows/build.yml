@@ -31,60 +31,75 @@ jobs:
       - name: Enable core library desugaring
         working-directory: comfort-edu/app
         run: |
-          python3 -c "
+          python3 << 'EOF'
           import os
           for path in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
               if os.path.exists(path):
-                  with open(path, 'r') as f:
+                  with open(path, 'r', encoding='utf-8') as f:
                       content = f.read()
                   if path.endswith('.kts'):
-                      content = content.replace(
-                          'compileOptions {',
-                          'compileOptions {\n        isCoreLibraryDesugaringEnabled = true'
-                      )
-                      content = content.replace(
-                          'dependencies {',
-                          'dependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")'
-                      )
-                      if 'dependencies {' not in content:
-                          content += '\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n'
+                      if 'isCoreLibraryDesugaringEnabled' not in content:
+                          content = content.replace(
+                              'compileOptions {',
+                              'compileOptions {\n        isCoreLibraryDesugaringEnabled = true'
+                          )
+                      if 'desugar_jdk_libs' not in content:
+                          if 'dependencies {' in content:
+                              content = content.replace(
+                                  'dependencies {',
+                                  'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+                              )
+                          else:
+                              content += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
                   else:
-                      content = content.replace(
-                          'compileOptions {',
-                          'compileOptions {\n        coreLibraryDesugaringEnabled true'
-                      )
-                      content = content.replace(
-                          'dependencies {',
-                          'dependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.1.4\"'
-                      )
-                      if 'dependencies {' not in content:
-                          content += '\ndependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.1.4\"\n}\n'
-                  with open(path, 'w') as f:
+                      if 'coreLibraryDesugaringEnabled' not in content:
+                          content = content.replace(
+                              'compileOptions {',
+                              'compileOptions {\n        coreLibraryDesugaringEnabled true'
+                          )
+                      if 'desugar_jdk_libs' not in content:
+                          if 'dependencies {' in content:
+                              content = content.replace(
+                                  'dependencies {',
+                                  'dependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"'
+                              )
+                          else:
+                              content += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
+                  with open(path, 'w', encoding='utf-8') as f:
                       f.write(content)
-          "
+          EOF
 
       - name: Fix Dart code errors
         working-directory: comfort-edu/app
         run: |
-          python3 -c "
+          python3 << 'EOF'
+          import os
+
           p = 'lib/features/shared/profile.dart'
-          s = open(p).read().replace('const FileOptions(upsert: true)', 'FileOptions(upsert: true)')
-          open(p, 'w').write(s)
+          if os.path.exists(p):
+              s = open(p, 'r', encoding='utf-8').read()
+              s = s.replace('const FileOptions(upsert: true)', 'FileOptions(upsert: true)')
+              open(p, 'w', encoding='utf-8').write(s)
 
           p = 'lib/features/admin/admin_pages.dart'
-          s = open(p).read().replace('UserAdminAttributes(', 'AdminUserAttributes(')
-          open(p, 'w').write(s)
+          if os.path.exists(p):
+              s = open(p, 'r', encoding='utf-8').read()
+              s = s.replace('UserAdminAttributes(', 'AdminUserAttributes(')
+              open(p, 'w', encoding='utf-8').write(s)
 
           p = 'lib/data/repo.dart'
-          s = open(p).read()
-          if 'config.dart' not in s:
-              s = \"import '../core/config.dart';\n\" + s
-          open(p, 'w').write(s)
+          if os.path.exists(p):
+              s = open(p, 'r', encoding='utf-8').read()
+              if 'config.dart' not in s:
+                  s = "import '../core/config.dart';\n" + s
+              open(p, 'w', encoding='utf-8').write(s)
 
           for p in ['lib/features/shared/notifications.dart', 'lib/features/shared/chat.dart']:
-              s = open(p).read().replace('StreamSubscription', 'dynamic')
-              open(p, 'w').write(s)
-          "
+              if os.path.exists(p):
+                  s = open(p, 'r', encoding='utf-8').read()
+                  s = s.replace('StreamSubscription', 'dynamic')
+                  open(p, 'w', encoding='utf-8').write(s)
+          EOF
 
       - name: Install dependencies
         working-directory: comfort-edu/app
