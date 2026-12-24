@@ -119,18 +119,26 @@ class _AdminDashboardState extends State<AdminDashboard> {
           const SizedBox(height: 20),
           const SectionTitle('Tezkor boshqaruv'),
           const SizedBox(height: 10),
-          const Wrap(
+          Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
-              _Link('O\'qituvchilar', Icons.person_outline, '/admin/teachers'),
-              _Link('Guruhlar', Icons.groups_outlined, '/admin/groups'),
-              _Link('Xonalar', Icons.meeting_room_outlined, '/admin/classrooms'),
-              _Link('Dars jadvali', Icons.calendar_month_outlined, '/admin/schedule'),
-              _Link('Davomat', Icons.checklist_outlined, '/admin/attendance'),
-              _Link('Uy vazifasi', Icons.assignment_outlined, '/admin/homework'),
-              _Link('Yangiliklar', Icons.campaign_outlined, '/admin/news'),
-              _Link('Bildirishnomalar', Icons.notifications_outlined, '/admin/notifications'),
+              ElevatedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AdminPayments()),
+                ),
+                icon: const Icon(Icons.payments_outlined),
+                label: const Text('To\'lovlar'),
+              ),
+              const _Link('O\'qituvchilar', Icons.person_outline, '/admin/teachers'),
+              const _Link('Guruhlar', Icons.groups_outlined, '/admin/groups'),
+              const _Link('Xonalar', Icons.meeting_room_outlined, '/admin/classrooms'),
+              const _Link('Dars jadvali', Icons.calendar_month_outlined, '/admin/schedule'),
+              const _Link('Davomat', Icons.checklist_outlined, '/admin/attendance'),
+              const _Link('Uy vazifasi', Icons.assignment_outlined, '/admin/homework'),
+              const _Link('Yangiliklar', Icons.campaign_outlined, '/admin/news'),
+              const _Link('Bildirishnomalar', Icons.notifications_outlined, '/admin/notifications'),
             ],
           ),
         ],
@@ -152,6 +160,271 @@ class _Link extends StatelessWidget {
       );
 }
 
+// =======================================================
+// TO'LOVLAR VA QARZDORLAR BO'LIMI (YANGI)
+// =======================================================
+class AdminPayments extends StatefulWidget {
+  const AdminPayments({super.key});
+  @override
+  State<AdminPayments> createState() => _AdminPaymentsState();
+}
+
+class _AdminPaymentsState extends State<AdminPayments> {
+  List rows = [];
+  List students = [];
+  bool loading = true;
+  String? error;
+  DateTime selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+
+  static const List<String> _monthNames = [
+    'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
+    'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'
+  ];
+
+  String get _monthKey => '${selectedMonth.year}-${selectedMonth.month.toString().padLeft(2, '0')}';
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final p = await AppConfig.supabase
+          .from('payments')
+          .select()
+          .eq('month', _monthKey)
+          .order('created_at', ascending: false);
+      final s = await AppConfig.supabase
+          .from('profiles')
+          .select('id,first_name,last_name,is_registry')
+          .eq('role', 'student');
+      if (mounted) {
+        setState(() {
+          rows = List.from(p);
+          students = List.from(s);
+          loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = '$e';
+          loading = false;
+        });
+      }
+    }
+  }
+
+  void _changeMonth(int delta) {
+    setState(() {
+      selectedMonth = DateTime(selectedMonth.year, selectedMonth.month + delta);
+    });
+    load();
+  }
+
+  Future<void> addPayment() async {
+    if (students.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Avval o\'quvchi qo\'shing')),
+      );
+      return;
+    }
+    String selectedId = students.first['id'].toString();
+    final amountCtrl = TextEditingController(text: '350000');
+    final noteCtrl = TextEditingController();
+    String status = 'paid';
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Yangi to\'lov'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: selectedId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'O\'quvchi'),
+                  items: students.map<DropdownMenuItem<String>>((st) {
+                    final reg = st['is_registry'] == true ? ' [REESTR]' : '';
+                    return DropdownMenuItem(
+                      value: st['id'].toString(),
+                      child: Text('${st['first_name'] ?? ''} ${st['last_name'] ?? ''}$reg'),
+                    );
+                  }).toList(),
+                  onChanged: (v) {
+                    if (v != null) setD(() => selectedId = v);
+                  },
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: amountCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Summa (so\'m)'),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: status,
+                  decoration: const InputDecoration(labelText: 'Holati'),
+                  items: const [
+                    DropdownMenuItem(value: 'paid', child: Text('To\'langan')),
+                    DropdownMenuItem(value: 'unpaid', child: Text('Qarz (to\'lanmagan)')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setD(() => status = v);
+                  },
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: noteCtrl,
+                  decoration: const InputDecoration(labelText: 'Izoh (ixtiyoriy)'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text(AppStrings.cancel)),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text(AppStrings.save)),
+          ],
+        ),
+      ),
+    );
+
+    if (ok == true) {
+      try {
+        final st = students.firstWhere((e) => e['id'].toString() == selectedId);
+        await AppConfig.supabase.from('payments').insert({
+          'student_id': selectedId,
+          'student_name': '${st['first_name'] ?? ''} ${st['last_name'] ?? ''}'.trim(),
+          'amount': num.tryParse(amountCtrl.text.trim()) ?? 0,
+          'month': _monthKey,
+          'status': status,
+          'note': noteCtrl.text.trim(),
+          'is_registry': st['is_registry'] == true,
+        });
+        load();
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xatolik: $e')));
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final monthTitle = '${_monthNames[selectedMonth.month - 1]} ${selectedMonth.year}';
+    num totalPaid = 0;
+    int unpaidCount = 0;
+    for (final r in rows) {
+      if (r['status'] == 'paid') {
+        totalPaid += (r['amount'] is num) ? r['amount'] : num.tryParse('${r['amount']}') ?? 0;
+      } else {
+        unpaidCount++;
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('To\'lovlar va Qarzdorlar')),
+      floatingActionButton: FloatingActionButton(onPressed: addPayment, child: const Icon(Icons.add)),
+      body: Column(
+        children: [
+          Card(
+            margin: const EdgeInsets.all(12),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => _changeMonth(-1)),
+                      Text(monthTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => _changeMonth(1)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Column(
+                        children: [
+                          Text('$totalPaid so\'m', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
+                          const Text('Tushum', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                        ],
+                      ),
+                      Column(
+                        children: [
+                          Text('$unpaidCount ta', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+                          const Text('Qarzdor', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: loading
+                ? const Center(child: CircularProgressIndicator())
+                : error != null
+                    ? Center(child: Padding(padding: const EdgeInsets.all(16), child: Text('Xatolik: $error')))
+                    : rows.isEmpty
+                        ? const Center(child: Text('Bu oyda to\'lovlar yo\'q'))
+                        : RefreshIndicator(
+                            onRefresh: load,
+                            child: ListView.builder(
+                              itemCount: rows.length,
+                              itemBuilder: (_, i) {
+                                final r = rows[i];
+                                final paid = r['status'] == 'paid';
+                                final isReg = r['is_registry'] == true;
+                                return Card(
+                                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                  child: ListTile(
+                                    leading: Icon(
+                                      paid ? Icons.check_circle : Icons.error_outline,
+                                      color: paid ? Colors.green : Colors.red,
+                                    ),
+                                    title: Text(
+                                      '${r['student_name'] ?? '—'}${isReg ? ' [REESTR]' : ''}',
+                                      style: const TextStyle(fontWeight: FontWeight.w600),
+                                    ),
+                                    subtitle: Text('${r['amount']} so\'m${(r['note'] ?? '').toString().isNotEmpty ? ' • ${r['note']}' : ''}'),
+                                    trailing: TextButton(
+                                      onPressed: () async {
+                                        await AppConfig.supabase
+                                            .from('payments')
+                                            .update({'status': paid ? 'unpaid' : 'paid'})
+                                            .eq('id', r['id']);
+                                        load();
+                                      },
+                                      child: Text(paid ? 'To\'langan' : 'Qarz'),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =======================================================
+// O'QUVCHILAR BO'LIMI (ODDIY / REESTR / COINS / QIDIRUV)
+// =======================================================
 class AdminStudents extends StatefulWidget {
   const AdminStudents({super.key});
   @override
@@ -294,6 +567,7 @@ class _AdminStudentsState extends State<AdminStudents> {
           'age': int.tryParse(age.text.trim()),
           'is_active': true,
           'is_registry': isRegistry,
+          'coins': 0,
         });
 
         if (mounted) {
@@ -321,6 +595,7 @@ class _AdminStudentsState extends State<AdminStudents> {
           final r = list[i];
           final active = r['is_active'] == true;
           final isReg = r['is_registry'] == true;
+          final coins = r['coins'] ?? 0;
           final ageText = r['age'] != null ? ' • ${r['age']} yosh' : '';
           return Card(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -333,10 +608,21 @@ class _AdminStudentsState extends State<AdminStudents> {
                       '${r['first_name'] ?? ''} ${r['last_name'] ?? ''}$ageText',
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    subtitle: Text(r['phone'] ?? '—'),
+                    subtitle: Text('${r['phone'] ?? '—'}  •  ⭐ $coins ball'),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        IconButton(
+                          tooltip: '+10 ball',
+                          icon: const Icon(Icons.star_outline, color: Colors.amber),
+                          onPressed: () async {
+                            await AppConfig.supabase
+                                .from('profiles')
+                                .update({'coins': (coins is int ? coins : 0) + 10})
+                                .eq('id', r['id']);
+                            load();
+                          },
+                        ),
                         IconButton(
                           tooltip: isReg ? 'Reestrdan chiqarish' : 'Reestrga qo\'shish',
                           icon: Icon(
@@ -460,6 +746,9 @@ class _AdminStudentsState extends State<AdminStudents> {
   }
 }
 
+// =======================================================
+// GURUHLAR VA GURUH ICHIGA O'QUVCHI QO'SHISH
+// =======================================================
 class AdminGroups extends StatefulWidget {
   const AdminGroups({super.key});
   @override
@@ -545,18 +834,185 @@ class _AdminGroupsState extends State<AdminGroups> {
                         onRefresh: load,
                         child: ListView.builder(
                           itemCount: rows.length,
-                          itemBuilder: (_, i) => Card(
-                            child: ListTile(
-                              title: Text(rows[i]['name'] ?? ''),
-                              subtitle: Text('Sig\'im: ${rows[i]['capacity']}'),
-                              trailing: const Icon(Icons.arrow_forward_ios),
-                            ),
-                          ),
+                          itemBuilder: (_, i) {
+                            final g = rows[i];
+                            return Card(
+                              child: ListTile(
+                                title: Text(g['name'] ?? ''),
+                                subtitle: Text('Sig\'im: ${g['capacity']}'),
+                                trailing: const Icon(Icons.arrow_forward_ios),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => AdminGroupDetail(
+                                      groupId: g['id'].toString(),
+                                      groupName: g['name'] ?? 'Guruh',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
       );
 }
 
+class AdminGroupDetail extends StatefulWidget {
+  final String groupId;
+  final String groupName;
+  const AdminGroupDetail({required this.groupId, required this.groupName, super.key});
+  @override
+  State<AdminGroupDetail> createState() => _AdminGroupDetailState();
+}
+
+class _AdminGroupDetailState extends State<AdminGroupDetail> {
+  List members = [];
+  List allStudents = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() => loading = true);
+    try {
+      final links = await AppConfig.supabase
+          .from('group_students')
+          .select('id,student_id')
+          .eq('group_id', widget.groupId);
+      final studs = await AppConfig.supabase
+          .from('profiles')
+          .select('id,first_name,last_name,phone,is_registry,coins')
+          .eq('role', 'student');
+
+      final ids = links.map((e) => e['student_id'].toString()).toSet();
+      final m = studs.where((s) => ids.contains(s['id'].toString())).toList();
+
+      if (mounted) {
+        setState(() {
+          allStudents = List.from(studs);
+          members = List.from(m);
+          loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => loading = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xatolik: $e')));
+      }
+    }
+  }
+
+  Future<void> addStudent() async {
+    final existingIds = members.map((e) => e['id'].toString()).toSet();
+    final available = allStudents.where((s) => !existingIds.contains(s['id'].toString())).toList();
+    if (available.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Qo\'shish uchun bo\'sh o\'quvchi qolmadi')),
+      );
+      return;
+    }
+    String selectedId = available.first['id'].toString();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Guruhga o\'quvchi qo\'shish'),
+          content: DropdownButtonFormField<String>(
+            value: selectedId,
+            isExpanded: true,
+            items: available.map<DropdownMenuItem<String>>((st) {
+              final reg = st['is_registry'] == true ? ' [REESTR]' : '';
+              return DropdownMenuItem(
+                value: st['id'].toString(),
+                child: Text('${st['first_name'] ?? ''} ${st['last_name'] ?? ''}$reg'),
+              );
+            }).toList(),
+            onChanged: (v) {
+              if (v != null) setD(() => selectedId = v);
+            },
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text(AppStrings.cancel)),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Qo\'shish')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      await AppConfig.supabase.from('group_students').insert({
+        'group_id': widget.groupId,
+        'student_id': selectedId,
+      });
+      load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.groupName)),
+      floatingActionButton: FloatingActionButton(onPressed: addStudent, child: const Icon(Icons.person_add)),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : members.isEmpty
+              ? const Center(child: Text('Guruhda hozircha o\'quvchi yo\'q'))
+              : ListView.builder(
+                  itemCount: members.length,
+                  itemBuilder: (_, i) {
+                    final r = members[i];
+                    final isReg = r['is_registry'] == true;
+                    return Card(
+                      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      child: Stack(
+                        children: [
+                          ListTile(
+                            title: Text('${r['first_name'] ?? ''} ${r['last_name'] ?? ''}'),
+                            subtitle: Text('${r['phone'] ?? '—'}  •  ⭐ ${r['coins'] ?? 0} ball'),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                              onPressed: () async {
+                                await AppConfig.supabase
+                                    .from('group_students')
+                                    .delete()
+                                    .eq('group_id', widget.groupId)
+                                    .eq('student_id', r['id']);
+                                load();
+                              },
+                            ),
+                          ),
+                          if (isReg)
+                            Positioned(
+                              top: 6,
+                              right: 52,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.deepOrange,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  'REESTR',
+                                  style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+    );
+  }
+}
+
+// =======================================================
+// ODDIY RO'YXATLAR (O'QITUVCHI / XONA / DAVOMAT / DARS)
+// =======================================================
 class AdminSimpleList extends StatefulWidget {
   final String table, title;
   const AdminSimpleList({required this.table, required this.title, super.key});
@@ -645,6 +1101,40 @@ class _AdminSimpleListState extends State<AdminSimpleList> {
             'room_number': roomCtrl.text.trim(),
             'name': roomCtrl.text.trim(),
             'capacity': int.tryParse(capCtrl.text.trim()) ?? 20,
+          });
+          load();
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xatolik: $e')));
+          }
+        }
+      }
+    } else if (widget.table == 'lessons') {
+      final titleCtrl = TextEditingController();
+      final descCtrl = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Yangi dars'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Dars nomi')),
+              const SizedBox(height: 8),
+              TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Tavsifi')),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text(AppStrings.cancel)),
+            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text(AppStrings.save)),
+          ],
+        ),
+      );
+      if (ok == true) {
+        try {
+          await AppConfig.supabase.from('lessons').insert({
+            'title': titleCtrl.text.trim(),
+            'description': descCtrl.text.trim(),
           });
           load();
         } catch (e) {
@@ -750,7 +1240,7 @@ class _AdminSimpleListState extends State<AdminSimpleList> {
 
   @override
   Widget build(BuildContext context) {
-    final canAdd = widget.table == 'classrooms' || widget.table == 'teacher_profiles';
+    final canAdd = widget.table == 'classrooms' || widget.table == 'teacher_profiles' || widget.table == 'lessons';
     final isAttendance = widget.table == 'attendance';
     final monthTitle = '${_monthNames[selectedMonth.month - 1]} ${selectedMonth.year}';
 
@@ -767,20 +1257,14 @@ class _AdminSimpleListState extends State<AdminSimpleList> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left),
-                      onPressed: () => _changeMonth(-1),
-                    ),
+                    IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => _changeMonth(-1)),
                     Column(
                       children: [
                         Text(monthTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                         Text('Jami yozuvlar: ${rows.length}', style: const TextStyle(fontSize: 12, color: AppTheme.muted)),
                       ],
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right),
-                      onPressed: () => _changeMonth(1),
-                    ),
+                    IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => _changeMonth(1)),
                   ],
                 ),
               ),
