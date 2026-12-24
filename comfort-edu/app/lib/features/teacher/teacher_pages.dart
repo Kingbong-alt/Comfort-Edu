@@ -1,24 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../core/config.dart';
 import '../../core/theme.dart';
-import '../../data/models.dart';
-import '../../data/repo.dart';
-import '../shared/notifications.dart';
-import '../shared/chat.dart';
-import '../shared/profile.dart';
-export '../shared/notifications.dart';
-export '../shared/chat.dart';
-export '../shared/profile.dart';
 
-class TeacherHome extends StatefulWidget {
-  const TeacherHome({super.key});
+class TeacherGroupsPage extends StatefulWidget {
+  const TeacherGroupsPage({super.key});
   @override
-  State<TeacherHome> createState() => _TeacherHomeState();
+  State<TeacherGroupsPage> createState() => _TeacherGroupsPageState();
 }
 
-class _TeacherHomeState extends State<TeacherHome> {
-  List<LessonItem> lessons = [];
-  List<AnnouncementItem> news = [];
+class _TeacherGroupsPageState extends State<TeacherGroupsPage> {
+  List groups = [];
   bool loading = true;
   String? error;
 
@@ -34,12 +25,10 @@ class _TeacherHomeState extends State<TeacherHome> {
       error = null;
     });
     try {
-      final l = await Repo.myLessons();
-      final n = await Repo.announcements();
+      final d = await AppConfig.supabase.from('groups').select('id,name,capacity');
       if (mounted) {
         setState(() {
-          lessons = l;
-          news = n;
+          groups = List.from(d);
           loading = false;
         });
       }
@@ -54,97 +43,58 @@ class _TeacherHomeState extends State<TeacherHome> {
   }
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
-        onRefresh: load,
-        child: loading
-            ? const Center(child: CircularProgressIndicator())
-            : error != null
-                ? ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                      Card(
-                        color: Colors.red.shade50,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Xatolik: $error', style: const TextStyle(color: Colors.red)),
-                              const SizedBox(height: 8),
-                              ElevatedButton(onPressed: load, child: const Text('Qayta urinish')),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: _Stat('Bugungi dars soati', '${lessons.length}')),
-                          const SizedBox(width: 10),
-                          Expanded(child: _Stat('Guruhlar soni', '${lessons.map((e) => e.group).toSet().length}')),
-                        ],
-                      ),
-                      const SizedBox(height: 22),
-                      const SectionTitle('Bugungi jadval'),
-                      const SizedBox(height: 10),
-                      if (lessons.isEmpty)
-                        const Card(child: ListTile(title: Text('Bugun darslar yo\'q')))
-                      else
-                        ...lessons.map((l) => Card(
-                              child: ListTile(
-                                title: Text('${l.start} — ${l.end} • ${l.subject}'),
-                                subtitle: Text('${l.group} • Xona ${l.classroom}'),
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mening guruhlarim')),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : error != null
+              ? Center(child: Text('Xatolik: $error'))
+              : groups.isEmpty
+                  ? const Center(child: Text('Guruhlar topilmadi'))
+                  : RefreshIndicator(
+                      onRefresh: load,
+                      child: ListView.builder(
+                        itemCount: groups.length,
+                        itemBuilder: (_, i) {
+                          final g = groups[i];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            child: ListTile(
+                              leading: const Icon(Icons.groups, color: AppTheme.primary),
+                              title: Text(g['name'] ?? 'Guruh', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              subtitle: Text('Sig\'im: ${g['capacity'] ?? 20}'),
+                              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => TeacherAttendancePage(
+                                    groupId: g['id'].toString(),
+                                    groupName: g['name'] ?? 'Guruh',
+                                  ),
+                                ),
                               ),
-                            )),
-                      const SizedBox(height: 12),
-                      const SectionTitle('Kurs yangiliklari'),
-                      const SizedBox(height: 10),
-                      if (news.isEmpty)
-                        const Card(child: ListTile(title: Text('Yangiliklar yo\'q')))
-                      else
-                        ...news.map((n) => Card(
-                              child: ListTile(
-                                title: Text(n.title),
-                                subtitle: Text(n.body, maxLines: 2),
-                              ),
-                            )),
-                    ],
-                  ),
-      );
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+    );
+  }
 }
 
-class _Stat extends StatelessWidget {
-  final String label, value;
-  const _Stat(this.label, this.value, {super.key});
+class TeacherAttendancePage extends StatefulWidget {
+  final String groupId;
+  final String groupName;
+  const TeacherAttendancePage({required this.groupId, required this.groupName, super.key});
   @override
-  Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            children: [
-              Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppTheme.primary)),
-              const SizedBox(height: 4),
-              Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.muted)),
-            ],
-          ),
-        ),
-      );
+  State<TeacherAttendancePage> createState() => _TeacherAttendancePageState();
 }
 
-class TeacherLessons extends StatefulWidget {
-  const TeacherLessons({super.key});
-  @override
-  State<TeacherLessons> createState() => _TeacherLessonsState();
-}
-
-class _TeacherLessonsState extends State<TeacherLessons> {
-  List<LessonItem> lessons = [];
+class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
+  List members = [];
+  Map<String, String> statuses = {}; // studentId -> present | absent | excused
   bool loading = true;
-  String? error;
 
   @override
   void initState() {
@@ -153,261 +103,152 @@ class _TeacherLessonsState extends State<TeacherLessons> {
   }
 
   Future<void> load() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
+    setState(() => loading = true);
     try {
-      final d = await Repo.myLessons();
+      final links = await AppConfig.supabase
+          .from('group_students')
+          .select('student_id')
+          .eq('group_id', widget.groupId);
+      final studs = await AppConfig.supabase
+          .from('profiles')
+          .select('id,first_name,last_name,phone,is_registry,coins')
+          .eq('role', 'student');
+
+      final ids = links.map((e) => e['student_id'].toString()).toSet();
+      final m = studs.where((s) => ids.contains(s['id'].toString())).toList();
+
       if (mounted) {
         setState(() {
-          lessons = d;
+          members = List.from(m);
           loading = false;
         });
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
-          error = '$e';
-          loading = false;
-        });
+        setState(() => loading = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xatolik: $e')));
+      }
+    }
+  }
+
+  Future<void> markAttendance(String studentId, String status) async {
+    setState(() => statuses[studentId] = status);
+    try {
+      await AppConfig.supabase.from('attendance').insert({
+        'group_id': widget.groupId,
+        'student_id': studentId,
+        'status': status,
+      });
+      if (status == 'present') {
+        final s = members.firstWhere((e) => e['id'].toString() == studentId);
+        final currentCoins = (s['coins'] is int) ? s['coins'] as int : 0;
+        await AppConfig.supabase
+            .from('profiles')
+            .update({'coins': currentCoins + 5})
+            .eq('id', studentId);
+        s['coins'] = currentCoins + 5;
+      }
+      if (mounted) {
+        final label = status == 'present' ? 'Keldi (+5 ball)' : status == 'absent' ? 'Kelmadi' : 'Sababli';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Belgilandi: $label')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xatolik: $e')));
       }
     }
   }
 
   @override
-  Widget build(BuildContext context) => loading
-      ? const Center(child: CircularProgressIndicator())
-      : error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Xatolik: $error', style: const TextStyle(color: Colors.red)),
-                    const SizedBox(height: 8),
-                    ElevatedButton(onPressed: load, child: const Text('Qayta urinish')),
-                  ],
-                ),
-              ),
-            )
-          : lessons.isEmpty
-              ? const Center(child: Text('Darslar yo\'q'))
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('${widget.groupName} — Davomat')),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : members.isEmpty
+              ? const Center(child: Text('Guruhda o\'quvchilar yo\'q'))
               : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: lessons.length,
+                  itemCount: members.length,
                   itemBuilder: (_, i) {
-                    final l = lessons[i];
+                    final r = members[i];
+                    final id = r['id'].toString();
+                    final isReg = r['is_registry'] == true;
+                    final st = statuses[id];
                     return Card(
-                      child: Column(
+                      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      child: Stack(
                         children: [
-                          ListTile(
-                            title: Text(l.group, style: const TextStyle(fontWeight: FontWeight.w700)),
-                            subtitle: Text('${l.start} — ${l.end}\nFan: ${l.subject}\nXona: ${l.classroom}'),
-                            isThreeLine: true,
-                            trailing: IconButton(
-                              icon: const Icon(Icons.arrow_forward_ios),
-                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GroupDetail(lesson: l))),
-                            ),
-                          ),
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: ElevatedButton.icon(
-                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GroupDetail(lesson: l))),
-                              icon: const Icon(Icons.people),
-                              label: const Text('Talabalar va davomat'),
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${r['first_name'] ?? ''} ${r['last_name'] ?? ''}',
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                ),
+                                Text('${r['phone'] ?? '—'}  •  ⭐ ${r['coins'] ?? 0} ball', style: const TextStyle(color: AppTheme.muted)),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: st == 'present' ? Colors.green : Colors.grey.shade200,
+                                          foregroundColor: st == 'present' ? Colors.white : Colors.black87,
+                                        ),
+                                        onPressed: () => markAttendance(id, 'present'),
+                                        child: const Text('Keldi'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: st == 'absent' ? Colors.red : Colors.grey.shade200,
+                                          foregroundColor: st == 'absent' ? Colors.white : Colors.black87,
+                                        ),
+                                        onPressed: () => markAttendance(id, 'absent'),
+                                        child: const Text('Kelmadi'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: st == 'excused' ? Colors.orange : Colors.grey.shade200,
+                                          foregroundColor: st == 'excused' ? Colors.white : Colors.black87,
+                                        ),
+                                        onPressed: () => markAttendance(id, 'excused'),
+                                        child: const Text('Sababli'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
+                          if (isReg)
+                            Positioned(
+                              top: 8,
+                              right: 10,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.deepOrange,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  'REESTR',
+                                  style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     );
                   },
-                );
-}
-
-class GroupDetail extends StatefulWidget {
-  final LessonItem lesson;
-  const GroupDetail({required this.lesson, super.key});
-  @override
-  State<GroupDetail> createState() => _GroupDetailState();
-}
-
-class _GroupDetailState extends State<GroupDetail> {
-  List<Map<String, dynamic>> students = [];
-  bool loading = true;
-  String? error;
-
-  @override
-  void initState() {
-    super.initState();
-    load();
+                ),
+    );
   }
-
-  Future<void> load() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
-    try {
-      final gid = (await AppConfig.supabase.from('lessons').select('group_id').eq('id', widget.lesson.id).single())['group_id'];
-      final rows = await Repo.groupStudents(gid);
-      if (mounted) {
-        setState(() {
-          students = rows;
-          loading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          error = '$e';
-          loading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> mark(String id, String status) async {
-    try {
-      await Repo.markAttendance(widget.lesson.id, id, status);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Davomat saqlandi')));
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => error = '$e');
-      }
-    }
-  }
-
-  bool get canEnd => widget.lesson.status != 'completed';
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.lesson.group)),
-        body: loading
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                children: [
-                  Expanded(
-                    child: students.isEmpty
-                        ? Center(child: Text(error != null ? 'Xatolik: $error' : 'Talabalar yo\'q'))
-                        : ListView.builder(
-                            itemCount: students.length,
-                            itemBuilder: (_, i) {
-                              final p = students[i];
-                              return Card(
-                                child: ListTile(
-                                  leading: ProfileAvatar(url: p['avatar_url']),
-                                  title: Text('${p['first_name'] ?? ''} ${p['last_name'] ?? ''}'),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        icon: const Icon(Icons.check_circle, color: AppTheme.success),
-                                        tooltip: AppStrings.present,
-                                        onPressed: () => mark(p['id'], 'present'),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(Icons.access_time, color: AppTheme.warning),
-                                        tooltip: AppStrings.late,
-                                        onPressed: () => mark(p['id'], 'late'),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(Icons.cancel, color: AppTheme.danger),
-                                        tooltip: AppStrings.absent,
-                                        onPressed: () => mark(p['id'], 'absent'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(error!, style: const TextStyle(color: AppTheme.danger)),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: canEnd
-                            ? () => showModalBottomSheet(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  builder: (_) => EndLessonSheet(lesson: widget.lesson),
-                                )
-                            : null,
-                        icon: const Icon(Icons.check),
-                        label: Text(canEnd ? AppStrings.endLesson : 'Dars yakunlangan'),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-      );
-}
-
-class EndLessonSheet extends StatefulWidget {
-  final LessonItem lesson;
-  const EndLessonSheet({required this.lesson, super.key});
-  @override
-  State<EndLessonSheet> createState() => _EndLessonSheetState();
-}
-
-class _EndLessonSheetState extends State<EndLessonSheet> {
-  final desc = TextEditingController();
-  bool busy = false;
-  String? error;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 20, right: 20, top: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Uy vazifasi', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 12),
-            TextField(controller: desc, maxLines: 4, decoration: const InputDecoration(labelText: 'Vazifa tavsifi')),
-            const SizedBox(height: 12),
-            TextButton.icon(onPressed: () {}, icon: const Icon(Icons.attach_file), label: const Text('Fayl qo\'shish')),
-            if (error != null) Text(error!, style: const TextStyle(color: AppTheme.danger)),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: busy
-                    ? null
-                    : () async {
-                        setState(() {
-                          busy = true;
-                          error = null;
-                        });
-                        try {
-                          final gid = (await AppConfig.supabase.from('lessons').select('group_id').eq('id', widget.lesson.id).single())['group_id'];
-                          await Repo.completeLesson(widget.lesson.id, gid, desc.text);
-                          if (context.mounted) Navigator.pop(context);
-                        } catch (e) {
-                          if (mounted) {
-                            setState(() {
-                              error = '$e';
-                              busy = false;
-                            });
-                          }
-                        }
-                      },
-                child: busy
-                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white))
-                    : const Text('Tasdiqlash va saqlash'),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-        ),
-      );
 }
