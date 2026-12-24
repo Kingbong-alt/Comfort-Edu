@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'core/config.dart';
 import 'core/theme.dart';
 import 'core/router.dart';
+import 'features/shell.dart';
 import 'features/shared/extra_features.dart';
 
 Future<void> main() async {
@@ -31,8 +32,8 @@ class ComfortEduApp extends StatelessWidget {
           colorSchemeSeed: AppTheme.primary,
           brightness: Brightness.dark,
         ),
+        home: const AppShell(),
         onGenerateRoute: appRoutes,
-        initialRoute: '/',
       ),
     );
   }
