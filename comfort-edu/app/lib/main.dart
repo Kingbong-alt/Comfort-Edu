@@ -31,7 +31,7 @@ class ComfortEduApp extends StatelessWidget {
           colorSchemeSeed: AppTheme.primary,
           brightness: Brightness.dark,
         ),
-        onGenerateRoute: AppRouter.onGenerateRoute,
+        onGenerateRoute: onGenerateRoute,
         initialRoute: '/',
       ),
     );
