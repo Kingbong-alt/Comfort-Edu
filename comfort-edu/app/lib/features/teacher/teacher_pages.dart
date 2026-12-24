@@ -252,3 +252,14 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
     );
   }
 }
+class TeacherHome extends StatelessWidget {
+  const TeacherHome({super.key});
+  @override
+  Widget build(BuildContext context) => const TeacherGroupsPage();
+}
+
+class TeacherLessons extends StatelessWidget {
+  const TeacherLessons({super.key});
+  @override
+  Widget build(BuildContext context) => const TeacherGroupsPage();
+}
