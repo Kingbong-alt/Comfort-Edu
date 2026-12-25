@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'core/config.dart';
 import 'core/theme.dart';
 import 'core/router.dart';
-import 'features/auth/auth.dart'; // <-- agar fayl nomi boshqacha bo'lsa, o'shani yozing
+import 'features/auth.dart';
 import 'features/shared/extra_features.dart';
 
 Future<void> main() async {
