@@ -189,7 +189,7 @@ class _ChatPageState extends State<ChatPage> {
             .single();
 
         final roomId = room['id'].toString();
-        final membersToInsert = >[];
+        final List membersToInsert = [];
 
         if (me != null) {
           membersToInsert.add({'room_id': roomId, 'user_id': me});
