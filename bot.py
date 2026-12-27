@@ -162,3 +162,8 @@ async def show_courses(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # 3. KURSGA YOZILISH (ARIZA QABUL QILISH)
 async def reg_start_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "Ism va familiyangizni kiriting:",
+        reply_markup=ReplyKeyboardMarkup([["⬅️ Bekor qilish"]], resize_keyboard=True)
+    )
+    return REG_NAME
