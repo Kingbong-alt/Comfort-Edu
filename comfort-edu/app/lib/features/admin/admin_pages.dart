@@ -11,6 +11,7 @@ import '../shared/profile.dart';
 export '../shared/notifications.dart';
 export '../shared/chat.dart';
 export '../shared/profile.dart';
+import '../shared/crm_extras.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -131,6 +132,22 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 icon: const Icon(Icons.payments_outlined),
                 label: const Text('To\'lovlar'),
               ),
+              ElevatedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CoinShopPage(isAdmin: true)),
+            ),
+            icon: const Icon(Icons.storefront_outlined),
+            label: const Text('Coin do\'koni'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AdminLeadsPage()),
+            ),
+            icon: const Icon(Icons.person_search_outlined),
+            label: const Text('Lidlar'),
+          ),
               const _Link('O\'qituvchilar', Icons.person_outline, '/admin/teachers'),
               const _Link('Guruhlar', Icons.groups_outlined, '/admin/groups'),
               const _Link('Xonalar', Icons.meeting_room_outlined, '/admin/classrooms'),
