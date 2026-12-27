@@ -161,11 +161,157 @@ async def show_courses(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # 3. KURSGA YOZILISH (ARIZA QABUL QILISH)
+# 3. KURSGA YOZILISH (ARIZA QABUL QILISH)
 async def reg_start_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "Ism va familiyangizni kiriting:",
         reply_markup=ReplyKeyboardMarkup([["⬅️ Bekor qilish"]], resize_keyboard=True)
     )
     return REG_NAME
-    if __name__ == "__main__":
+
+
+async def reg_start_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    await query.message.reply_text(
+        "Ism va familiyangizni kiriting:",
+        reply_markup=ReplyKeyboardMarkup([["⬅️ Bekor qilish"]], resize_keyboard=True)
+    )
+    return REG_NAME
+
+
+async def reg_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.message.text == "⬅️ Bekor qilish":
+        await start(update, context)
+        return ConversationHandler.END
+    context.user_data["full_name"] = update.message.text.strip()
+    await update.message.reply_text("Telefon raqamingizni kiriting (masalan: +998901234567):")
+    return REG_PHONE
+
+
+async def reg_phone(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.message.text == "⬅️ Bekor qilish":
+        await start(update, context)
+        return ConversationHandler.END
+    context.user_data["phone"] = update.message.text.strip()
+    await update.message.reply_text("Yoshingizni kiriting:")
+    return REG_AGE
+
+
+async def reg_age(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.message.text == "⬅️ Bekor qilish":
+        await start(update, context)
+        return ConversationHandler.END
+    context.user_data["age"] = update.message.text.strip()
+
+    res = supabase.table("groups").select("name").execute()
+    buttons = [[g["name"]] for g in (res.data or []) if g.get("name")]
+    buttons.append(["⬅️ Bekor qilish"])
+    await update.message.reply_text(
+        "Qaysi kursga yozilmoqchisiz? Tanlang yoki yozib yuboring:",
+        reply_markup=ReplyKeyboardMarkup(buttons, resize_keyboard=True)
+    )
+    return REG_COURSE
+
+
+async def reg_course(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.message.text == "⬅️ Bekor qilish":
+        await start(update, context)
+        return ConversationHandler.END
+    context.user_data["course"] = update.message.text.strip()
+
+    d = context.user_data
+    summary = (
+        "📋 <b>Ma’lumotlaringizni tekshiring:</b>\n\n"
+        f"👤 Ism-familiya: <b>{d['full_name']}</b>\n"
+        f"📞 Telefon: <b>{d['phone']}</b>\n"
+        f"🎂 Yosh: <b>{d['age']}</b>\n"
+        f"📚 Kurs: <b>{d['course']}</b>\n\n"
+        "Tasdiqlash uchun <b>«Yuborish»</b> tugmasini bosing:"
+    )
+    await update.message.reply_text(
+        summary,
+        parse_mode="HTML",
+        reply_markup=ReplyKeyboardMarkup([["✅ Yuborish"], ["⬅️ Bekor qilish"]], resize_keyboard=True)
+    )
+    return REG_CONFIRM
+
+
+async def reg_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.message.text != "✅ Yuborish":
+        await start(update, context)
+        return ConversationHandler.END
+
+    d = context.user_data
+    age_val = int(d["age"]) if d["age"].isdigit() else None
+
+    try:
+        supabase.table("leads").insert({
+            "full_name": d["full_name"],
+            "phone": d["phone"],
+            "age": age_val,
+            "course": d["course"],
+            "status": "new",
+            "note": f"Telegram bot orqali ({d['age']} yosh)"
+        }).execute()
+
+        supabase.table("notifications").insert({
+            "title": "Yangi o'quvchi",
+            "body": f"{d['full_name']} ({d['age']} yosh, {d['phone']}) — {d['course']} kursiga ariza qoldirdi."
+        }).execute()
+
+        await update.message.reply_text(
+            "✅ <b>Arizangiz yuborildi!</b>\n\n"
+            "Dushanba–Shanba kunlari <b>Makro to‘g‘risidagi binoning 2-qavatiga</b> borib, "
+            "administrator bilan suhbatlashing.",
+            parse_mode="HTML",
+            reply_markup=MAIN_MENU
+        )
+    except Exception as e:
+        await update.message.reply_text(f"Yuborishda xatolik: {e}", reply_markup=MAIN_MENU)
+
+    return ConversationHandler.END
+
+
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await start(update, context)
+    return ConversationHandler.END
+
+
+def main():
+    threading.Thread(target=run_health_server, daemon=True).start()
+
+    app = Application.builder().token(BOT_TOKEN).build()
+
+    results_conv = ConversationHandler(
+        entry_points=[MessageHandler(filters.Regex("^👥 Farzandim natijalari$"), results_prompt)],
+        states={SEARCH_STUDENT: [MessageHandler(filters.TEXT & ~filters.COMMAND, results_search)]},
+        fallbacks=[CommandHandler("start", start), CommandHandler("cancel", cancel)],
+    )
+
+    reg_conv = ConversationHandler(
+        entry_points=[
+            MessageHandler(filters.Regex("^📝 Kursga yozilish$"), reg_start_msg),
+            CallbackQueryHandler(reg_start_cb, pattern="^start_reg$"),
+        ],
+        states={
+            REG_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, reg_name)],
+            REG_PHONE: [MessageHandler(filters.TEXT & ~filters.COMMAND, reg_phone)],
+            REG_AGE: [MessageHandler(filters.TEXT & ~filters.COMMAND, reg_age)],
+            REG_COURSE: [MessageHandler(filters.TEXT & ~filters.COMMAND, reg_course)],
+            REG_CONFIRM: [MessageHandler(filters.TEXT & ~filters.COMMAND, reg_confirm)],
+        },
+        fallbacks=[CommandHandler("start", start), CommandHandler("cancel", cancel)],
+    )
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(results_conv)
+    app.add_handler(reg_conv)
+    app.add_handler(MessageHandler(filters.Regex("^📚 Kurslar$"), show_courses))
+
+    print("Comfort Edu Bot ishga tushdi...")
+    app.run_polling()
+
+
+if __name__ == "__main__":
     main()
