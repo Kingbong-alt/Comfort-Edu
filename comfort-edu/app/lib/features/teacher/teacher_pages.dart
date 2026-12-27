@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/config.dart';
 import '../../core/theme.dart';
+import '../shared/telegram_service.dart';
 
 class TeacherGroupsPage extends StatefulWidget {
   const TeacherGroupsPage({super.key});
@@ -111,7 +112,7 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
           .eq('group_id', widget.groupId);
       final studs = await AppConfig.supabase
           .from('profiles')
-          .select('id,first_name,last_name,phone,is_registry,coins')
+          .select('id,first_name,last_name,phone,is_registry,coins,telegram_chat_id')
           .eq('role', 'student');
 
       final ids = links.map((e) => e['student_id'].toString()).toSet();
@@ -147,6 +148,14 @@ class _TeacherAttendancePageState extends State<TeacherAttendancePage> {
             .update({'coins': currentCoins + 5})
             .eq('id', studentId);
         s['coins'] = currentCoins + 5;
+      }
+      if (status == 'absent') {
+        final s = members.firstWhere((e) => e['id'].toString() == studentId);
+        await TelegramService.notifyAbsent(
+          chatId: s['telegram_chat_id']?.toString(),
+          studentName: '${s['first_name'] ?? ''} ${s['last_name'] ?? ''}'.trim(),
+          groupName: widget.groupName,
+        );
       }
       if (mounted) {
         final label = status == 'present' ? 'Keldi (+5 ball)' : status == 'absent' ? 'Kelmadi' : 'Sababli';
