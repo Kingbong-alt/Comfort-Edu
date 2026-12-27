@@ -161,4 +161,4 @@ async def show_courses(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # 3. KURSGA YOZILISH (ARIZA QABUL QILISH)
-async def reg_start_msg(
+async def reg_start_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
