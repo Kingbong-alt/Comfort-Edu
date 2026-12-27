@@ -167,3 +167,5 @@ async def reg_start_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=ReplyKeyboardMarkup([["⬅️ Bekor qilish"]], resize_keyboard=True)
     )
     return REG_NAME
+    if __name__ == "__main__":
+    main()
